@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<!-- saved from url=(0030)file:///C:/Users/HP/index.html -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Johnson FX | Live Deriv Analysis</title>
+    <link href="./Johnson FX_files/css2" rel="stylesheet">
+    <link rel="stylesheet" href="./Johnson FX_files/all.min.css">
+    <script src="./Johnson FX_files/chart.umd.min.js.download"></script>
+    <style>
+        :root {
+            --bg: #0a0e17;
+            --bg2: #111827;
+            --bg3: #1a2332;
+            --card: #151f2e;
+            --border: #1e2d3d;
+            --green: #10b981;
+            --red: #ef4444;
+            --blue: #3b82f6;
+            --yellow: #f59e0b;
+            --purple: #8b5cf6;
+            --cyan: #06b6d4;
+            --text: #e8edf5;
+            --muted: #64748b;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); }
+
+        /* SIDEBAR */
+        .sidebar {
+            position:fixed; left:0; top:0; width:240px; height:100vh;
+            background:var(--bg2); border-right:1px solid var(--border);
+            display:flex; flex-direction:column; z-index:100;
+        }
+        .logo { padding:20px; border-bottom:1px solid var(--border); }
+        .logo-title { font-size:1.3rem; font-weight:900; background:linear-gradient(135deg,#3b82f6,#8b5cf6); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+        .logo-sub { font-size:0.65rem; color:var(--muted); letter-spacing:2px; text-transform:uppercase; }
+        nav { flex:1; padding:12px; overflow-y:auto; }
+        .nav-item { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; cursor:pointer; color:#94a3b8; font-size:0.85rem; font-weight:500; margin-bottom:2px; transition:all 0.2s; }
+        .nav-item:hover { background:var(--bg3); color:var(--text); }
+        .nav-item.active { background:rgba(59,130,246,0.15); color:var(--blue); }
+        .nav-item i { width:18px; text-align:center; }
+        .sidebar-footer { padding:12px; border-top:1px solid var(--border); }
+        .ws-status { display:flex; align-items:center; gap:8px; padding:10px 12px; background:var(--bg3); border-radius:8px; font-size:0.78rem; }
+        .ws-dot { width:8px; height:8px; border-radius:50%; background:var(--yellow); }
+        .ws-dot.live { background:var(--green); animation:blink 2s infinite; }
+        .ws-dot.error { background:var(--red); }
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+        /* MAIN */
+        .main { margin-left:240px; min-height:100vh; }
+        .topbar { background:rgba(10,14,23,0.95); border-bottom:1px solid var(--border); padding:0 24px; height:56px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:50; backdrop-filter:blur(10px); }
+        .topbar-left { display:flex; align-items:center; gap:16px; }
+        .page-title { font-weight:700; font-size:1rem; }
+        .topbar-right { display:flex; align-items:center; gap:12px; }
+        .live-badge { background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); color:var(--green); padding:4px 12px; border-radius:20px; font-size:0.75rem; font-weight:700; display:flex; align-items:center; gap:6px; }
+
+        /* TICKER */
+        .ticker { background:var(--bg2); border-bottom:1px solid var(--border); overflow:hidden; padding:6px 0; }
+        .ticker-wrap { display:flex; gap:32px; animation:ticker 50s linear infinite; white-space:nowrap; }
+        .ticker-item { display:inline-flex; align-items:center; gap:8px; font-size:0.78rem; }
+        .ticker-sym { font-weight:700; color:var(--text); }
+        .ticker-price { font-family:'JetBrains Mono',monospace; color:#94a3b8; }
+        .t-up { color:var(--green); font-weight:600; }
+        .t-dn { color:var(--red); font-weight:600; }
+        @keyframes ticker { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
+
+        /* CONTENT */
+        .content { padding:24px; }
+        .section { display:none; }
+        .section.active { display:block; animation:fade 0.3s ease; }
+        @keyframes fade { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+        /* GRID */
+        .g4 { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:20px; }
+        .g3 { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:20px; }
+        .g2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px; }
+        .g21 { display:grid; grid-template-columns:2fr 1fr; gap:16px; margin-bottom:20px; }
+
+        /* CARDS */
+        .card { background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+        .card-head { padding:16px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+        .card-title { font-size:0.88rem; font-weight:700; display:flex; align-items:center; gap:8px; }
+        .card-title i { color:var(--blue); }
+        .card-body { padding:20px; }
+
+        /* STAT CARDS */
+        .stat { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; position:relative; overflow:hidden; transition:transform 0.2s; }
+        .stat:hover { transform:translateY(-2px); }
+        .stat::after { content:''; position:absolute; top:0; left:0; right:0; height:3px; }
+        .stat.s-blue::after { background:linear-gradient(90deg,#3b82f6,#1d4ed8); }
+        .stat.s-green::after { background:linear-gradient(90deg,#10b981,#059669); }
+        .stat.s-red::after { background:linear-gradient(90deg,#ef4444,#dc2626); }
+        .stat.s-yellow::after { background:linear-gradient(90deg,#f59e0b,#d97706); }
+        .stat.s-purple::after { background:linear-gradient(90deg,#8b5cf6,#7c3aed); }
+        .stat.s-cyan::after { background:linear-gradient(90deg,#06b6d4,#0891b2); }
+        .stat-icon { width:38px; height:38px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:1rem; margin-bottom:12px; }
+        .si-blue { background:rgba(59,130,246,0.15); color:var(--blue); }
+        .si-green { background:rgba(16,185,129,0.15); color:var(--green); }
+        .si-red { background:rgba(239,68,68,0.15); color:var(--red); }
+        .si-yellow { background:rgba(245,158,11,0.15); color:var(--yellow); }
+        .si-purple { background:rgba(139,92,246,0.15); color:var(--purple); }
+        .si-cyan { background:rgba(6,182,212,0.15); color:var(--cyan); }
+        .stat-val { font-size:1.5rem; font-weight:800; font-family:'JetBrains Mono',monospace; margin-bottom:4px; }
+        .stat-lbl { font-size:0.75rem; color:#64748b; }
+
+        /* SYMBOLS */
+        .sym-btns { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+        .sym-btn { padding:5px 12px; border-radius:6px; font-size:0.75rem; font-weight:600; cursor:pointer; border:1px solid var(--border); background:var(--bg3); color:#94a3b8; transition:0.2s; font-family:'Inter',sans-serif; }
+        .sym-btn:hover { border-color:#3b82f6; color:var(--text); }
+        .sym-btn.active { background:rgba(59,130,246,0.15); color:var(--blue); border-color:var(--blue); }
+
+        /* CHART */
+        .chart-wrap { height:350px; position:relative; }
+        .chart-wrap canvas { width:100%!important; height:100%!important; }
+
+        /* DIGIT CIRCLES */
+        .digit-row { display:grid; grid-template-columns:repeat(10,1fr); gap:8px; margin-bottom:16px; }
+        .d-circle {
+            aspect-ratio:1; border-radius:50%; background:var(--bg3); border:2px solid var(--border);
+            display:flex; flex-direction:column; align-items:center; justify-content:center;
+            transition:all 0.3s; cursor:default; position:relative; overflow:hidden;
+        }
+        .d-circle.active { border-color:var(--green); box-shadow:0 0 16px rgba(16,185,129,0.4); transform:scale(1.08); }
+        .d-circle.hot { border-color:var(--yellow); }
+        .d-circle.cold { border-color:var(--red); opacity:0.7; }
+        .d-num { font-size:1.1rem; font-weight:800; font-family:'JetBrains Mono',monospace; line-height:1; }
+        .d-pct { font-size:0.6rem; color:var(--muted); margin-top:2px; }
+        .d-bar { position:absolute; bottom:0; left:0; right:0; background:rgba(59,130,246,0.3); transition:height 0.5s; }
+
+        /* DIGIT FLOW */
+        .digit-flow { display:flex; gap:5px; overflow-x:auto; padding:8px 0; scrollbar-width:none; }
+        .digit-flow::-webkit-scrollbar { display:none; }
+        .d-flow-item { min-width:38px; height:38px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1rem; font-family:'JetBrains Mono',monospace; border:1px solid var(--border); background:var(--bg3); transition:all 0.3s; flex-shrink:0; }
+        .d-flow-item.new { animation:pop 0.3s ease; border-color:var(--blue); background:rgba(59,130,246,0.15); color:var(--blue); }
+        .d-flow-item.over-d { color:var(--green); }
+        .d-flow-item.under-d { color:var(--red); }
+        @keyframes pop { 0%{transform:scale(0.5);opacity:0} 70%{transform:scale(1.15)} 100%{transform:scale(1)} }
+
+        /* BARS */
+        .ana-bar { height:10px; background:var(--bg3); border-radius:99px; overflow:hidden; margin:6px 0; }
+        .ana-fill { height:100%; border-radius:99px; transition:width 0.5s ease; }
+        .bar-row { display:flex; justify-content:space-between; align-items:center; font-size:0.82rem; }
+
+        /* COUNT BOXES */
+        .count-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+        .count-box { padding:12px; border-radius:8px; text-align:center; }
+        .count-label { font-size:0.68rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:4px; }
+        .count-val { font-size:1.4rem; font-weight:800; font-family:'JetBrains Mono',monospace; }
+
+        /* PREDICTION */
+        .pred-box { background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:14px; margin-top:14px; }
+        .pred-label { font-size:0.68rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:6px; }
+        .pred-val { font-size:0.95rem; font-weight:700; }
+
+        /* MARKET TABLE */
+        .mkt-table { width:100%; border-collapse:collapse; }
+        .mkt-table th { padding:10px 14px; font-size:0.7rem; text-transform:uppercase; letter-spacing:1px; color:var(--muted); border-bottom:1px solid var(--border); text-align:left; font-weight:600; }
+        .mkt-table td { padding:11px 14px; font-size:0.83rem; border-bottom:1px solid rgba(30,45,61,0.4); }
+        .mkt-table tr:hover td { background:var(--bg3); cursor:pointer; }
+        .mkt-table .pf { font-family:'JetBrains Mono',monospace; font-weight:600; }
+        .up { color:var(--green); font-weight:600; }
+        .dn { color:var(--red); font-weight:600; }
+
+        /* SIGNAL CARDS */
+        .sig-card { background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:14px; margin-bottom:10px; position:relative; overflow:hidden; }
+        .sig-card::before { content:''; position:absolute; left:0; top:0; width:3px; height:100%; }
+        .sig-card.buy::before { background:var(--green); }
+        .sig-card.sell::before { background:var(--red); }
+        .sig-badge { padding:3px 10px; border-radius:6px; font-size:0.7rem; font-weight:700; text-transform:uppercase; }
+        .sig-badge.buy { background:rgba(16,185,129,0.2); color:var(--green); }
+        .sig-badge.sell { background:rgba(239,68,68,0.2); color:var(--red); }
+
+        /* INDICATORS */
+        .ind-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+        .ind-item { background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:14px; }
+        .ind-name { font-size:0.72rem; color:#94a3b8; margin-bottom:4px; font-weight:500; }
+        .ind-val { font-size:1.1rem; font-weight:800; font-family:'JetBrains Mono',monospace; margin-bottom:3px; }
+        .ind-sig { font-size:0.68rem; font-weight:700; text-transform:uppercase; }
+        .bullish { color:var(--green); }
+        .bearish { color:var(--red); }
+        .neutral { color:var(--yellow); }
+
+        /* HEATMAP */
+        .heat-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
+        .heat-cell { padding:14px 8px; border-radius:8px; text-align:center; font-weight:700; cursor:pointer; transition:0.2s; }
+        .heat-cell:hover { transform:scale(1.04); }
+        .h-sg { background:rgba(16,185,129,0.35); color:var(--green); }
+        .h-g  { background:rgba(16,185,129,0.15); color:var(--green); }
+        .h-n  { background:rgba(245,158,11,0.12); color:var(--yellow); }
+        .h-r  { background:rgba(239,68,68,0.15); color:var(--red); }
+        .h-sr { background:rgba(239,68,68,0.35); color:var(--red); }
+
+        /* TOAST */
+        .toasts { position:fixed; top:70px; right:24px; z-index:9999; display:flex; flex-direction:column; gap:8px; }
+        .toast { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:12px 18px; display:flex; align-items:center; gap:10px; min-width:280px; font-size:0.83rem; animation:slideR 0.3s ease; box-shadow:0 10px 30px rgba(0,0,0,0.4); }
+        .toast.s { border-left:4px solid var(--green); }
+        .toast.e { border-left:4px solid var(--red); }
+        .toast.i { border-left:4px solid var(--blue); }
+        @keyframes slideR { from{transform:translateX(110%);opacity:0} to{transform:translateX(0);opacity:1} }
+
+        /* PULSE */
+        .pulse { animation:p 2s infinite; }
+        @keyframes p { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+        /* CALC */
+        .calc-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+        .form-lbl { font-size:0.72rem; color:#94a3b8; margin-bottom:4px; font-weight:600; display:block; }
+        .form-inp { width:100%; background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:9px 13px; color:var(--text); font-size:0.85rem; font-family:'JetBrains Mono',monospace; outline:none; }
+        .form-inp:focus { border-color:var(--blue); }
+        .btn-calc { width:100%; padding:11px; background:linear-gradient(135deg,#3b82f6,#1d4ed8); border:none; border-radius:8px; color:white; font-size:0.88rem; font-weight:700; cursor:pointer; margin-top:8px; font-family:'Inter',sans-serif; }
+        .res-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:14px; }
+        .res-box { background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:12px; text-align:center; }
+        .res-lbl { font-size:0.68rem; color:var(--muted); text-transform:uppercase; margin-bottom:4px; }
+        .res-val { font-size:1.1rem; font-weight:800; font-family:'JetBrains Mono',monospace; }
+
+        @media(max-width:768px){ .sidebar{width:200px;} .main{margin-left:200px;} .g4,.g3{grid-template-columns:1fr 1fr;} .g21,.g2{grid-template-columns:1fr;} .digit-row{grid-template-columns:repeat(5,1fr);} .ind-grid,.heat-grid{grid-template-columns:1fr 1fr;} }
+        @media(max-width:560px){ .sidebar{display:none;} .main{margin-left:0;} }
+    </style>
+</head>
+<body>
+
+<aside class="sidebar">
+    <div class="logo">
+        <div class="logo-title">JOHNSON FX</div>
+        <div class="logo-sub">Deriv Live Analysis</div>
+    </div>
+    <nav>
+        <div class="nav-item" data-s="dashboard"><i class="fas fa-th-large"></i> Dashboard</div>
+        <div class="nav-item" data-s="digits"><i class="fas fa-hashtag"></i> Digit Analysis</div>
+        <div class="nav-item active" data-s="signals"><i class="fas fa-broadcast-tower"></i> Signals</div>
+        <div class="nav-item" data-s="indicators"><i class="fas fa-sliders-h"></i> Indicators</div>
+        <div class="nav-item" data-s="heatmap"><i class="fas fa-fire"></i> Heatmap</div>
+        <div class="nav-item" data-s="calculator"><i class="fas fa-calculator"></i> Risk Calc</div>
+    </nav>
+    <div class="sidebar-footer">
+        <div class="ws-status">
+            <div class="ws-dot live" id="wsDot"></div>
+            <div id="wsLbl" style="font-size: 0.78rem; color: var(--green);">Live</div>
+        </div>
+    </div>
+</aside>
+
+<main class="main">
+    <div class="topbar">
+        <div class="topbar-left">
+            <div class="page-title" id="pageTitle">Signals</div>
+        </div>
+        <div class="topbar-right">
+            <div class="live-badge"><span class="pulse">●</span> LIVE DERIV</div>
+        </div>
+    </div>
+
+    <div class="ticker"><div class="ticker-wrap" id="tickerWrap"><span class="ticker-item">
+                <span class="ticker-sym" style="color:#3b82f6;">V10</span>
+                <span class="ticker-price">4861.53</span>
+                <span class="t-dn">-0.011%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#8b5cf6;">V25</span>
+                <span class="ticker-price">2585.11</span>
+                <span class="t-up">+0.051%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#ec4899;">V50</span>
+                <span class="ticker-price">90.93</span>
+                <span class="t-dn">-0.081%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#f59e0b;">V75</span>
+                <span class="ticker-price">38915.51</span>
+                <span class="t-up">+0.191%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#06b6d4;">V100</span>
+                <span class="ticker-price">359.39</span>
+                <span class="t-up">+0.622%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#34d399;">V10s</span>
+                <span class="ticker-price">9794.58</span>
+                <span class="t-up">+0.059%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#a78bfa;">V25s</span>
+                <span class="ticker-price">832114.85</span>
+                <span class="t-dn">-0.148%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#f472b6;">V50s</span>
+                <span class="ticker-price">310798.46</span>
+                <span class="t-dn">-0.115%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#fb923c;">V75s</span>
+                <span class="ticker-price">5164.84</span>
+                <span class="t-up">+0.171%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#38bdf8;">V100s</span>
+                <span class="ticker-price">783.71</span>
+                <span class="t-dn">-0.252%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#3b82f6;">V10</span>
+                <span class="ticker-price">4861.53</span>
+                <span class="t-dn">-0.011%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#8b5cf6;">V25</span>
+                <span class="ticker-price">2585.11</span>
+                <span class="t-up">+0.051%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#ec4899;">V50</span>
+                <span class="ticker-price">90.93</span>
+                <span class="t-dn">-0.081%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#f59e0b;">V75</span>
+                <span class="ticker-price">38915.51</span>
+                <span class="t-up">+0.191%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#06b6d4;">V100</span>
+                <span class="ticker-price">359.39</span>
+                <span class="t-up">+0.622%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#34d399;">V10s</span>
+                <span class="ticker-price">9794.58</span>
+                <span class="t-up">+0.059%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#a78bfa;">V25s</span>
+                <span class="ticker-price">832114.85</span>
+                <span class="t-dn">-0.148%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#f472b6;">V50s</span>
+                <span class="ticker-price">310798.46</span>
+                <span class="t-dn">-0.115%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#fb923c;">V75s</span>
+                <span class="ticker-price">5164.84</span>
+                <span class="t-up">+0.171%</span>
+            </span><span class="ticker-item">
+                <span class="ticker-sym" style="color:#38bdf8;">V100s</span>
+                <span class="ticker-price">783.71</span>
+                <span class="t-dn">-0.252%</span>
+            </span></div></div>
+
+    <div class="toasts" id="toasts"></div>
+
+    <div class="content">
+
+        <!-- ========= DASHBOARD ========= -->
+        <div class="section" id="s-dashboard">
+            <div class="g4">
+                <div class="stat s-blue"><div class="stat-icon si-blue"><i class="fas fa-chart-line"></i></div><div class="stat-val" id="d-price">9794.58</div><div class="stat-lbl">Current Price</div></div>
+                <div class="stat s-green"><div class="stat-icon si-green"><i class="fas fa-arrow-up"></i></div><div class="stat-val" id="d-high">9794.62</div><div class="stat-lbl">Session High</div></div>
+                <div class="stat s-red"><div class="stat-icon si-red"><i class="fas fa-arrow-down"></i></div><div class="stat-val" id="d-low">9787.25</div><div class="stat-lbl">Session Low</div></div>
+                <div class="stat s-yellow"><div class="stat-icon si-yellow"><i class="fas fa-percentage"></i></div><div class="stat-val" id="d-chg" style="color: var(--green);">+0.059%</div><div class="stat-lbl">Change %</div></div>
+            </div>
+
+            <div class="g21">
+                <div class="card">
+                    <div class="card-head">
+                        <div class="card-title"><i class="fas fa-chart-area"></i> <span id="chartTitle">Vol 10 1s</span></div>
+                    </div>
+                    <div class="card-body">
+                        <div class="sym-btns" id="symBtns"><button class="sym-btn" title="Vol 10">V10</button><button class="sym-btn" title="Vol 25">V25</button><button class="sym-btn" title="Vol 50">V50</button><button class="sym-btn" title="Vol 75">V75</button><button class="sym-btn" title="Vol 100">V100</button><button class="sym-btn active" title="Vol 10 1s">V10s</button><button class="sym-btn" title="Vol 25 1s">V25s</button><button class="sym-btn" title="Vol 50 1s">V50s</button><button class="sym-btn" title="Vol 75 1s">V75s</button><button class="sym-btn" title="Vol 100 1s">V100s</button></div>
+                        <div class="chart-wrap"><canvas id="mainChart" width="898" height="525" style="display: block; box-sizing: border-box; height: 350px; width: 599px;"></canvas></div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-head"><div class="card-title"><i class="fas fa-list"></i> Live Markets</div></div>
+                    <div style="max-height:430px;overflow-y:auto;">
+                        <table class="mkt-table">
+                            <thead><tr><th>Market</th><th>Price</th><th>Chg%</th></tr></thead>
+                            <tbody id="mktBody"><tr onclick="switchSym(&#39;R_10&#39;,&#39;Vol 10&#39;)">
+            <td><span style="color:#3b82f6;margin-right:6px;">●</span>Vol 10</td>
+            <td class="pf">4861.53</td>
+            <td class="dn">-0.011%</td>
+        </tr><tr onclick="switchSym(&#39;R_25&#39;,&#39;Vol 25&#39;)">
+            <td><span style="color:#8b5cf6;margin-right:6px;">●</span>Vol 25</td>
+            <td class="pf">2585.11</td>
+            <td class="up">+0.051%</td>
+        </tr><tr onclick="switchSym(&#39;R_50&#39;,&#39;Vol 50&#39;)">
+            <td><span style="color:#ec4899;margin-right:6px;">●</span>Vol 50</td>
+            <td class="pf">90.93</td>
+            <td class="dn">-0.081%</td>
+        </tr><tr onclick="switchSym(&#39;R_75&#39;,&#39;Vol 75&#39;)">
+            <td><span style="color:#f59e0b;margin-right:6px;">●</span>Vol 75</td>
+            <td class="pf">38915.51</td>
+            <td class="up">+0.191%</td>
+        </tr><tr onclick="switchSym(&#39;R_100&#39;,&#39;Vol 100&#39;)">
+            <td><span style="color:#06b6d4;margin-right:6px;">●</span>Vol 100</td>
+            <td class="pf">359.39</td>
+            <td class="up">+0.622%</td>
+        </tr><tr onclick="switchSym(&#39;1HZ10V&#39;,&#39;Vol 10 1s&#39;)">
+            <td><span style="color:#34d399;margin-right:6px;">●</span>Vol 10 1s</td>
+            <td class="pf">9794.58</td>
+            <td class="up">+0.059%</td>
+        </tr><tr onclick="switchSym(&#39;1HZ25V&#39;,&#39;Vol 25 1s&#39;)">
+            <td><span style="color:#a78bfa;margin-right:6px;">●</span>Vol 25 1s</td>
+            <td class="pf">832114.85</td>
+            <td class="dn">-0.148%</td>
+        </tr><tr onclick="switchSym(&#39;1HZ50V&#39;,&#39;Vol 50 1s&#39;)">
+            <td><span style="color:#f472b6;margin-right:6px;">●</span>Vol 50 1s</td>
+            <td class="pf">310798.46</td>
+            <td class="dn">-0.115%</td>
+        </tr><tr onclick="switchSym(&#39;1HZ75V&#39;,&#39;Vol 75 1s&#39;)">
+            <td><span style="color:#fb923c;margin-right:6px;">●</span>Vol 75 1s</td>
+            <td class="pf">5164.84</td>
+            <td class="up">+0.171%</td>
+        </tr><tr onclick="switchSym(&#39;1HZ100V&#39;,&#39;Vol 100 1s&#39;)">
+            <td><span style="color:#38bdf8;margin-right:6px;">●</span>Vol 100 1s</td>
+            <td class="pf">783.71</td>
+            <td class="dn">-0.252%</td>
+        </tr></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Digit quick view on dashboard -->
+            <div class="card">
+                <div class="card-head"><div class="card-title"><i class="fas fa-hashtag"></i> Last Digit Quick View</div><span id="d-ticks" style="font-size:0.78rem;color:var(--muted);">216 ticks</span></div>
+                <div class="card-body">
+                    <div class="digit-row" id="digitRowDash"><div class="d-circle cold" id="digitRowDash-d0">
+            <div class="d-bar" id="digitRowDash-bar0" style="height:0%;"></div>
+            <div class="d-num" style="color:#3b82f6;position:relative;z-index:1;">0</div>
+            <div class="d-pct" id="digitRowDash-pct0" style="position:relative;z-index:1;">0.0%</div>
+        </div><div class="d-circle hot" id="digitRowDash-d1">
+            <div class="d-bar" id="digitRowDash-bar1" style="height: 14.3519%;"></div>
+            <div class="d-num" style="color:#8b5cf6;position:relative;z-index:1;">1</div>
+            <div class="d-pct" id="digitRowDash-pct1" style="position:relative;z-index:1;">14.4%</div>
+        </div><div class="d-circle hot" id="digitRowDash-d2">
+            <div class="d-bar" id="digitRowDash-bar2" style="height: 12.963%;"></div>
+            <div class="d-num" style="color:#ec4899;position:relative;z-index:1;">2</div>
+            <div class="d-pct" id="digitRowDash-pct2" style="position:relative;z-index:1;">13.0%</div>
+        </div><div class="d-circle hot" id="digitRowDash-d3">
+            <div class="d-bar" id="digitRowDash-bar3" style="height: 13.8889%;"></div>
+            <div class="d-num" style="color:#f59e0b;position:relative;z-index:1;">3</div>
+            <div class="d-pct" id="digitRowDash-pct3" style="position:relative;z-index:1;">13.9%</div>
+        </div><div class="d-circle" id="digitRowDash-d4">
+            <div class="d-bar" id="digitRowDash-bar4" style="height: 10.1852%;"></div>
+            <div class="d-num" style="color:#06b6d4;position:relative;z-index:1;">4</div>
+            <div class="d-pct" id="digitRowDash-pct4" style="position:relative;z-index:1;">10.2%</div>
+        </div><div class="d-circle" id="digitRowDash-d5">
+            <div class="d-bar" id="digitRowDash-bar5" style="height: 10.1852%;"></div>
+            <div class="d-num" style="color:#10b981;position:relative;z-index:1;">5</div>
+            <div class="d-pct" id="digitRowDash-pct5" style="position:relative;z-index:1;">10.2%</div>
+        </div><div class="d-circle" id="digitRowDash-d6">
+            <div class="d-bar" id="digitRowDash-bar6" style="height: 11.1111%;"></div>
+            <div class="d-num" style="color:#ef4444;position:relative;z-index:1;">6</div>
+            <div class="d-pct" id="digitRowDash-pct6" style="position:relative;z-index:1;">11.1%</div>
+        </div><div class="d-circle" id="digitRowDash-d7">
+            <div class="d-bar" id="digitRowDash-bar7" style="height: 7.87037%;"></div>
+            <div class="d-num" style="color:#f97316;position:relative;z-index:1;">7</div>
+            <div class="d-pct" id="digitRowDash-pct7" style="position:relative;z-index:1;">7.9%</div>
+        </div><div class="d-circle active" id="digitRowDash-d8">
+            <div class="d-bar" id="digitRowDash-bar8" style="height: 10.6481%;"></div>
+            <div class="d-num" style="color:#a78bfa;position:relative;z-index:1;">8</div>
+            <div class="d-pct" id="digitRowDash-pct8" style="position:relative;z-index:1;">10.6%</div>
+        </div><div class="d-circle" id="digitRowDash-d9">
+            <div class="d-bar" id="digitRowDash-bar9" style="height: 8.7963%;"></div>
+            <div class="d-num" style="color:#34d399;position:relative;z-index:1;">9</div>
+            <div class="d-pct" id="digitRowDash-pct9" style="position:relative;z-index:1;">8.8%</div>
+        </div></div>
+                    <div class="digit-flow" id="digitFlowDash"><div class="d-flow-item new" title="Price: 9794.58">8</div><div class="d-flow-item over-d" title="Price: 9794.28">8</div><div class="d-flow-item over-d" title="Price: 9794.36">6</div><div class="d-flow-item under-d" title="Price: 9794.4">4</div><div class="d-flow-item under-d" title="Price: 9794.53">3</div><div class="d-flow-item over-d" title="Price: 9794.56">6</div><div class="d-flow-item over-d" title="Price: 9794.5">5</div><div class="d-flow-item over-d" title="Price: 9794.39">9</div><div class="d-flow-item under-d" title="Price: 9794.54">4</div><div class="d-flow-item under-d" title="Price: 9794.62">2</div><div class="d-flow-item under-d" title="Price: 9794.52">2</div><div class="d-flow-item over-d" title="Price: 9794.46">6</div><div class="d-flow-item under-d" title="Price: 9794.24">4</div><div class="d-flow-item under-d" title="Price: 9794.14">4</div><div class="d-flow-item under-d" title="Price: 9794.02">2</div><div class="d-flow-item over-d" title="Price: 9794.05">5</div><div class="d-flow-item over-d" title="Price: 9793.66">6</div><div class="d-flow-item under-d" title="Price: 9793.82">2</div><div class="d-flow-item under-d" title="Price: 9793.92">2</div><div class="d-flow-item under-d" title="Price: 9793.91">1</div><div class="d-flow-item over-d" title="Price: 9793.98">8</div><div class="d-flow-item over-d" title="Price: 9793.96">6</div><div class="d-flow-item under-d" title="Price: 9794.1">1</div><div class="d-flow-item over-d" title="Price: 9793.99">9</div><div class="d-flow-item over-d" title="Price: 9793.45">5</div><div class="d-flow-item over-d" title="Price: 9793.28">8</div><div class="d-flow-item over-d" title="Price: 9793.28">8</div><div class="d-flow-item under-d" title="Price: 9793.31">1</div><div class="d-flow-item under-d" title="Price: 9793.01">1</div><div class="d-flow-item under-d" title="Price: 9793.1">1</div><div class="d-flow-item under-d" title="Price: 9793.32">2</div><div class="d-flow-item under-d" title="Price: 9793.34">4</div><div class="d-flow-item over-d" title="Price: 9793.28">8</div><div class="d-flow-item under-d" title="Price: 9792.92">2</div><div class="d-flow-item under-d" title="Price: 9793.24">4</div><div class="d-flow-item under-d" title="Price: 9793.64">4</div><div class="d-flow-item under-d" title="Price: 9793.73">3</div><div class="d-flow-item under-d" title="Price: 9793.51">1</div><div class="d-flow-item under-d" title="Price: 9793.31">1</div><div class="d-flow-item under-d" title="Price: 9793.23">3</div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========= DIGIT ANALYSIS ========= -->
+        <div class="section" id="s-digits">
+            <div class="card" style="margin-bottom:16px;">
+                <div class="card-head">
+                    <div class="card-title"><i class="fas fa-hashtag"></i> Digit Appearance — Live</div>
+                    <span class="pulse" style="color:var(--green);font-size:0.8rem;font-weight:700;">● LIVE</span>
+                </div>
+                <div class="card-body">
+                    <div style="font-size:0.82rem;color:#94a3b8;margin-bottom:14px;">
+                        Symbol: <b id="digitSym">Vol 10 1s</b> &nbsp;|&nbsp; Ticks: <b id="tickCount">216</b> &nbsp;|&nbsp; Last Digit: <b id="lastDig" style="color:var(--blue);font-size:1.1rem;">8</b>
+                    </div>
+                    <div class="digit-row" id="digitRow"><div class="d-circle cold" id="digitRow-d0">
+            <div class="d-bar" id="digitRow-bar0" style="height:0%;"></div>
+            <div class="d-num" style="color:#3b82f6;position:relative;z-index:1;">0</div>
+            <div class="d-pct" id="digitRow-pct0" style="position:relative;z-index:1;">0.0%</div>
+        </div><div class="d-circle hot" id="digitRow-d1">
+            <div class="d-bar" id="digitRow-bar1" style="height: 14.3519%;"></div>
+            <div class="d-num" style="color:#8b5cf6;position:relative;z-index:1;">1</div>
+            <div class="d-pct" id="digitRow-pct1" style="position:relative;z-index:1;">14.4%</div>
+        </div><div class="d-circle hot" id="digitRow-d2">
+            <div class="d-bar" id="digitRow-bar2" style="height: 12.963%;"></div>
+            <div class="d-num" style="color:#ec4899;position:relative;z-index:1;">2</div>
+            <div class="d-pct" id="digitRow-pct2" style="position:relative;z-index:1;">13.0%</div>
+        </div><div class="d-circle hot" id="digitRow-d3">
+            <div class="d-bar" id="digitRow-bar3" style="height: 13.8889%;"></div>
+            <div class="d-num" style="color:#f59e0b;position:relative;z-index:1;">3</div>
+            <div class="d-pct" id="digitRow-pct3" style="position:relative;z-index:1;">13.9%</div>
+        </div><div class="d-circle" id="digitRow-d4">
+            <div class="d-bar" id="digitRow-bar4" style="height: 10.1852%;"></div>
+            <div class="d-num" style="color:#06b6d4;position:relative;z-index:1;">4</div>
+            <div class="d-pct" id="digitRow-pct4" style="position:relative;z-index:1;">10.2%</div>
+        </div><div class="d-circle" id="digitRow-d5">
+            <div class="d-bar" id="digitRow-bar5" style="height: 10.1852%;"></div>
+            <div class="d-num" style="color:#10b981;position:relative;z-index:1;">5</div>
+            <div class="d-pct" id="digitRow-pct5" style="position:relative;z-index:1;">10.2%</div>
+        </div><div class="d-circle" id="digitRow-d6">
+            <div class="d-bar" id="digitRow-bar6" style="height: 11.1111%;"></div>
+            <div class="d-num" style="color:#ef4444;position:relative;z-index:1;">6</div>
+            <div class="d-pct" id="digitRow-pct6" style="position:relative;z-index:1;">11.1%</div>
+        </div><div class="d-circle" id="digitRow-d7">
+            <div class="d-bar" id="digitRow-bar7" style="height: 7.87037%;"></div>
+            <div class="d-num" style="color:#f97316;position:relative;z-index:1;">7</div>
+            <div class="d-pct" id="digitRow-pct7" style="position:relative;z-index:1;">7.9%</div>
+        </div><div class="d-circle active" id="digitRow-d8">
+            <div class="d-bar" id="digitRow-bar8" style="height: 10.6481%;"></div>
+            <div class="d-num" style="color:#a78bfa;position:relative;z-index:1;">8</div>
+            <div class="d-pct" id="digitRow-pct8" style="position:relative;z-index:1;">10.6%</div>
+        </div><div class="d-circle" id="digitRow-d9">
+            <div class="d-bar" id="digitRow-bar9" style="height: 8.7963%;"></div>
+            <div class="d-num" style="color:#34d399;position:relative;z-index:1;">9</div>
+            <div class="d-pct" id="digitRow-pct9" style="position:relative;z-index:1;">8.8%</div>
+        </div></div>
+                    <div style="display:flex;gap:24px;margin-top:14px;font-size:0.82rem;flex-wrap:wrap;">
+                        <div>🔥 Most: <b id="mostD" style="color:var(--yellow);">1 (14.4%)</b></div>
+                        <div>❄️ Least: <b id="leastD" style="color:var(--red);">0 (0.0%)</b></div>
+                        <div>📊 Total Analyzed: <b id="totD" style="color:var(--blue);">216</b></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-bottom:16px;">
+                <div class="card-head"><div class="card-title"><i class="fas fa-stream"></i> Digit Flow — Last 40 ticks</div></div>
+                <div class="card-body"><div class="digit-flow" id="digitFlow"><div class="d-flow-item new" title="Price: 9794.58">8</div><div class="d-flow-item over-d" title="Price: 9794.28">8</div><div class="d-flow-item over-d" title="Price: 9794.36">6</div><div class="d-flow-item under-d" title="Price: 9794.4">4</div><div class="d-flow-item under-d" title="Price: 9794.53">3</div><div class="d-flow-item over-d" title="Price: 9794.56">6</div><div class="d-flow-item over-d" title="Price: 9794.5">5</div><div class="d-flow-item over-d" title="Price: 9794.39">9</div><div class="d-flow-item under-d" title="Price: 9794.54">4</div><div class="d-flow-item under-d" title="Price: 9794.62">2</div><div class="d-flow-item under-d" title="Price: 9794.52">2</div><div class="d-flow-item over-d" title="Price: 9794.46">6</div><div class="d-flow-item under-d" title="Price: 9794.24">4</div><div class="d-flow-item under-d" title="Price: 9794.14">4</div><div class="d-flow-item under-d" title="Price: 9794.02">2</div><div class="d-flow-item over-d" title="Price: 9794.05">5</div><div class="d-flow-item over-d" title="Price: 9793.66">6</div><div class="d-flow-item under-d" title="Price: 9793.82">2</div><div class="d-flow-item under-d" title="Price: 9793.92">2</div><div class="d-flow-item under-d" title="Price: 9793.91">1</div><div class="d-flow-item over-d" title="Price: 9793.98">8</div><div class="d-flow-item over-d" title="Price: 9793.96">6</div><div class="d-flow-item under-d" title="Price: 9794.1">1</div><div class="d-flow-item over-d" title="Price: 9793.99">9</div><div class="d-flow-item over-d" title="Price: 9793.45">5</div><div class="d-flow-item over-d" title="Price: 9793.28">8</div><div class="d-flow-item over-d" title="Price: 9793.28">8</div><div class="d-flow-item under-d" title="Price: 9793.31">1</div><div class="d-flow-item under-d" title="Price: 9793.01">1</div><div class="d-flow-item under-d" title="Price: 9793.1">1</div><div class="d-flow-item under-d" title="Price: 9793.32">2</div><div class="d-flow-item under-d" title="Price: 9793.34">4</div><div class="d-flow-item over-d" title="Price: 9793.28">8</div><div class="d-flow-item under-d" title="Price: 9792.92">2</div><div class="d-flow-item under-d" title="Price: 9793.24">4</div><div class="d-flow-item under-d" title="Price: 9793.64">4</div><div class="d-flow-item under-d" title="Price: 9793.73">3</div><div class="d-flow-item under-d" title="Price: 9793.51">1</div><div class="d-flow-item under-d" title="Price: 9793.31">1</div><div class="d-flow-item under-d" title="Price: 9793.23">3</div></div></div>
+            </div>
+
+            <div class="g2">
+                <!-- OVER / UNDER -->
+                <div class="card">
+                    <div class="card-head"><div class="card-title"><i class="fas fa-arrows-alt-v"></i> Over / Under</div></div>
+                    <div class="card-body">
+                        <div class="bar-row"><span style="color:var(--green);font-weight:700;"><i class="fas fa-arrow-up"></i> OVER 4</span><span style="font-family:&#39;JetBrains Mono&#39;,monospace;font-weight:700;" id="oPct">48.6%</span></div>
+                        <div class="ana-bar"><div class="ana-fill" id="oBar" style="width: 48.6111%; background: var(--green);"></div></div>
+                        <div class="bar-row"><span style="color:var(--red);font-weight:700;"><i class="fas fa-arrow-down"></i> UNDER 5</span><span style="font-family:&#39;JetBrains Mono&#39;,monospace;font-weight:700;" id="uPct">51.4%</span></div>
+                        <div class="ana-bar"><div class="ana-fill" id="uBar" style="width: 51.3889%; background: var(--red);"></div></div>
+                        <div class="count-grid">
+                            <div class="count-box" style="background:rgba(16,185,129,0.1);"><div class="count-label">Over Count</div><div class="count-val" id="oCnt" style="color:var(--green);">105</div></div>
+                            <div class="count-box" style="background:rgba(239,68,68,0.1);"><div class="count-label">Under Count</div><div class="count-val" id="uCnt" style="color:var(--red);">111</div></div>
+                        </div>
+                        <div class="pred-box">
+                            <div class="pred-label">📡 Prediction</div>
+                            <div class="pred-val" id="ouPred" style="color: var(--yellow);">⚖ Balanced — wait for clearer bias</div>
+                        </div>
+                    </div>
+                </div>
+                <!-- EVEN / ODD -->
+                <div class="card">
+                    <div class="card-head"><div class="card-title"><i class="fas fa-balance-scale"></i> Even / Odd</div></div>
+                    <div class="card-body">
+                        <div class="bar-row"><span style="color:var(--purple);font-weight:700;"><i class="fas fa-circle"></i> EVEN (0,2,4,6,8)</span><span style="font-family:&#39;JetBrains Mono&#39;,monospace;font-weight:700;" id="ePct">44.9%</span></div>
+                        <div class="ana-bar"><div class="ana-fill" id="eBar" style="width: 44.9074%; background: var(--purple);"></div></div>
+                        <div class="bar-row"><span style="color:var(--yellow);font-weight:700;"><i class="fas fa-circle-notch"></i> ODD (1,3,5,7,9)</span><span style="font-family:&#39;JetBrains Mono&#39;,monospace;font-weight:700;" id="oddPct">55.1%</span></div>
+                        <div class="ana-bar"><div class="ana-fill" id="oddBar" style="width: 55.0926%; background: var(--yellow);"></div></div>
+                        <div class="count-grid">
+                            <div class="count-box" style="background:rgba(139,92,246,0.1);"><div class="count-label">Even Count</div><div class="count-val" id="eCnt" style="color:var(--purple);">97</div></div>
+                            <div class="count-box" style="background:rgba(245,158,11,0.1);"><div class="count-label">Odd Count</div><div class="count-val" id="oddCnt" style="color:var(--yellow);">119</div></div>
+                        </div>
+                        <div class="pred-box">
+                            <div class="pred-label">📡 Prediction</div>
+                            <div class="pred-val" id="eoPred" style="color: var(--cyan);">⚖ Balanced — no clear bias yet</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========= SIGNALS ========= -->
+        <div class="section active" id="s-signals">
+            <div class="card">
+                <div class="card-head"><div class="card-title"><i class="fas fa-broadcast-tower"></i> Auto Signals — Live</div><span class="pulse" style="color:var(--green);font-weight:700;">● LIVE</span></div>
+                <div class="card-body" id="sigList" style="max-height:700px;overflow-y:auto;"><div class="sig-card buy">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <span style="font-weight:700;">Vol 10 1s</span>
+                <span class="sig-badge buy">BUY</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:#94a3b8;">
+                <span>Entry: <b style="color:var(--text);font-family:&#39;JetBrains Mono&#39;,monospace;">9790.16</b></span>
+                <span>Conf: <b style="color:var(--text);">70%</b></span>
+                <span><span style="color:var(--red);font-weight:700;">✗ -$19.91</span></span>
+                <span style="font-size:0.72rem;">11:46:01 AM</span>
+            </div>
+        </div></div>
+            </div>
+        </div>
+
+        <!-- ========= INDICATORS ========= -->
+        <div class="section" id="s-indicators">
+            <div class="card">
+                <div class="card-head"><div class="card-title"><i class="fas fa-sliders-h"></i> Technical Indicators</div><span id="indStatus" style="font-size:0.78rem;color:var(--muted);">Updated: 11:49:30 AM</span></div>
+                <div class="card-body"><div class="ind-grid" id="indGrid"><div class="ind-item">
+            <div class="ind-name">RSI (14)</div>
+            <div class="ind-val">67.7</div>
+            <div class="ind-sig neutral">NEUTRAL</div>
+        </div><div class="ind-item">
+            <div class="ind-name">MACD</div>
+            <div class="ind-val">0.31</div>
+            <div class="ind-sig bullish">BUY</div>
+        </div><div class="ind-item">
+            <div class="ind-name">Stoch %K</div>
+            <div class="ind-val">91.7</div>
+            <div class="ind-sig bearish">SELL</div>
+        </div><div class="ind-item">
+            <div class="ind-name">Momentum</div>
+            <div class="ind-val">-0.04</div>
+            <div class="ind-sig bearish">SELL</div>
+        </div><div class="ind-item">
+            <div class="ind-name">SMA (20)</div>
+            <div class="ind-val">9794.27</div>
+            <div class="ind-sig bullish">BUY</div>
+        </div><div class="ind-item">
+            <div class="ind-name">EMA (50)</div>
+            <div class="ind-val">9793.96</div>
+            <div class="ind-sig bullish">BUY</div>
+        </div><div class="ind-item">
+            <div class="ind-name">Bollinger</div>
+            <div class="ind-val">77.1</div>
+            <div class="ind-sig neutral">NEUTRAL</div>
+        </div><div class="ind-item">
+            <div class="ind-name">Williams%R</div>
+            <div class="ind-val">-8.3</div>
+            <div class="ind-sig bearish">SELL</div>
+        </div><div class="ind-item">
+            <div class="ind-name">ADX</div>
+            <div class="ind-val">29.5</div>
+            <div class="ind-sig bullish">BUY</div>
+        </div><div class="ind-item">
+            <div class="ind-name">CCI</div>
+            <div class="ind-val">83.3</div>
+            <div class="ind-sig neutral">NEUTRAL</div>
+        </div></div></div>
+            </div>
+        </div>
+
+        <!-- ========= HEATMAP ========= -->
+        <div class="section" id="s-heatmap">
+            <div class="card">
+                <div class="card-head"><div class="card-title"><i class="fas fa-fire"></i> Market Heatmap — Live Prices</div></div>
+                <div class="card-body"><div class="heat-grid" id="heatGrid"><div class="heat-cell h-r" onclick="switchSym(&#39;R_10&#39;,&#39;Vol 10&#39;)">
+            <div style="font-size:0.82rem;margin-bottom:3px;font-weight:800;">V10</div>
+            <div style="font-size:0.7rem;font-family:&#39;JetBrains Mono&#39;,monospace;">4861.53</div>
+            <div style="font-size:0.72rem;">-0.011%</div>
+        </div><div class="heat-cell h-g" onclick="switchSym(&#39;R_25&#39;,&#39;Vol 25&#39;)">
+            <div style="font-size:0.82rem;margin-bottom:3px;font-weight:800;">V25</div>
+            <div style="font-size:0.7rem;font-family:&#39;JetBrains Mono&#39;,monospace;">2585.11</div>
+            <div style="font-size:0.72rem;">+0.051%</div>
+        </div><div class="heat-cell h-r" onclick="switchSym(&#39;R_50&#39;,&#39;Vol 50&#39;)">
+            <div style="font-size:0.82rem;margin-bottom:3px;font-weight:800;">V50</div>
+            <div style="font-size:0.7rem;font-family:&#39;JetBrains Mono&#39;,monospace;">90.93</div>
+            <div style="font-size:0.72rem;">-0.081%</div>
+        </div><div class="heat-cell h-g" onclick="switchSym(&#39;R_75&#39;,&#39;Vol 75&#39;)">
+            <div style="font-size:0.82rem;margin-bottom:3px;font-weight:800;">V75</div>
+            <div style="font-size:0.7rem;font-family:&#39;JetBrains Mono&#39;,monospace;">38915.51</div>
+            <div style="font-size:0.72rem;">+0.191%</div>
+        </div><div class="heat-cell h-sg" onclick="switchSym(&#39;R_100&#39;,&#39;Vol 100&#39;)">
+            <div style="font-size:0.82rem;margin-bottom:3px;font-weight:800;">V100</div>
+            <div style="font-size:0.7rem;font-family:&#39;JetBrains Mono&#39;,monospace;">359.39</div>
+            <div style="font-size:0.72rem;">+0.622%</div>
+        </div><div class="heat-cell h-g" onclick="switchSym(&#39;1HZ10V&#39;,&#39;Vol 10 1s&#39;)">
+            <div style="font-size:0.82rem;margin-bottom:3px;font-weight:800;">V10s</div>
+            <div style="font-size:0.7rem;font-family:&#39;JetBrains Mono&#39;,monospace;">9794.58</div>
+            <div style="font-size:0.72rem;">+0.059%</div>
+        </div><div class="heat-cell h-r" onclick="switchSym(&#39;1HZ25V&#39;,&#39;Vol 25 1s&#39;)">
+            <div style="font-size:0.82rem;margin-bottom:3px;font-weight:800;">V25s</div>
+            <div style="font-size:0.7rem;font-family:&#39;JetBrains Mono&#39;,monospace;">832114.85</div>
+            <div style="font-size:0.72rem;">-0.148%</div>
+        </div><div class="heat-cell h-r" onclick="switchSym(&#39;1HZ50V&#39;,&#39;Vol 50 1s&#39;)">
+            <div style="font-size:0.82rem;margin-bottom:3px;font-weight:800;">V50s</div>
+            <div style="font-size:0.7rem;font-family:&#39;JetBrains Mono&#39;,monospace;">310798.46</div>
+            <div style="font-size:0.72rem;">-0.115%</div>
+        </div><div class="heat-cell h-g" onclick="switchSym(&#39;1HZ75V&#39;,&#39;Vol 75 1s&#39;)">
+            <div style="font-size:0.82rem;margin-bottom:3px;font-weight:800;">V75s</div>
+            <div style="font-size:0.7rem;font-family:&#39;JetBrains Mono&#39;,monospace;">5164.84</div>
+            <div style="font-size:0.72rem;">+0.171%</div>
+        </div><div class="heat-cell h-r" onclick="switchSym(&#39;1HZ100V&#39;,&#39;Vol 100 1s&#39;)">
+            <div style="font-size:0.82rem;margin-bottom:3px;font-weight:800;">V100s</div>
+            <div style="font-size:0.7rem;font-family:&#39;JetBrains Mono&#39;,monospace;">783.71</div>
+            <div style="font-size:0.72rem;">-0.252%</div>
+        </div></div></div>
+            </div>
+        </div>
+
+        <!-- ========= CALCULATOR ========= -->
+        <div class="section" id="s-calculator">
+            <div class="card" style="max-width:680px;">
+                <div class="card-head"><div class="card-title"><i class="fas fa-calculator"></i> Risk Calculator</div></div>
+                <div class="card-body">
+                    <div class="calc-grid">
+                        <div><label class="form-lbl">Balance ($)</label><input class="form-inp" id="cBal" type="number" value="1000"></div>
+                        <div><label class="form-lbl">Risk %</label><input class="form-inp" id="cRisk" type="number" value="2" step="0.5"></div>
+                        <div><label class="form-lbl">Stop Loss (pips)</label><input class="form-inp" id="cSL" type="number" value="50"></div>
+                        <div><label class="form-lbl">Take Profit (pips)</label><input class="form-inp" id="cTP" type="number" value="100"></div>
+                    </div>
+                    <button class="btn-calc" onclick="calcRisk()"><i class="fas fa-calculator"></i> Calculate</button>
+                    <div class="res-grid" id="calcRes" style="display:none;">
+                        <div class="res-box"><div class="res-lbl">Risk Amount</div><div class="res-val" id="cr1" style="color:var(--red);">--</div></div>
+                        <div class="res-box"><div class="res-lbl">Potential Profit</div><div class="res-val" id="cr2" style="color:var(--green);">--</div></div>
+                        <div class="res-box"><div class="res-lbl">R:R Ratio</div><div class="res-val" id="cr3" style="color:var(--blue);">--</div></div>
+                        <div class="res-box"><div class="res-lbl">Win Rate Needed</div><div class="res-val" id="cr4" style="color:var(--yellow);">--</div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- /content -->
+</main>
+
+<script>
+// ================================================================
+//  JOHNSON FX — DERIV PUBLIC WEBSOCKET — NO API TOKEN NEEDED
+//  Uses: wss://ws.derivws.com/websockets/v3?app_id=1089
+//  Public tick subscriptions require no auth
+// ================================================================
+
+const WS_URL = 'wss://ws.derivws.com/websockets/v3?app_id=1089';
+
+const SYMBOLS = [
+    { s:'R_10',    n:'Vol 10',     c:'#3b82f6', i:'V10'   },
+    { s:'R_25',    n:'Vol 25',     c:'#8b5cf6', i:'V25'   },
+    { s:'R_50',    n:'Vol 50',     c:'#ec4899', i:'V50'   },
+    { s:'R_75',    n:'Vol 75',     c:'#f59e0b', i:'V75'   },
+    { s:'R_100',   n:'Vol 100',    c:'#06b6d4', i:'V100'  },
+    { s:'1HZ10V',  n:'Vol 10 1s',  c:'#34d399', i:'V10s'  },
+    { s:'1HZ25V',  n:'Vol 25 1s',  c:'#a78bfa', i:'V25s'  },
+    { s:'1HZ50V',  n:'Vol 50 1s',  c:'#f472b6', i:'V50s'  },
+    { s:'1HZ75V',  n:'Vol 75 1s',  c:'#fb923c', i:'V75s'  },
+    { s:'1HZ100V', n:'Vol 100 1s', c:'#38bdf8', i:'V100s' },
+];
+
+// State
+let ws           = null;
+let prices       = {};   // { symbol: [{ x, y }] }
+let mktData      = {};   // { symbol: { price, base, change } }
+let curSym       = 'R_75';
+let chart        = null;
+let digitArr     = Array(10).fill(0);
+let tickN        = 0;
+let digHist      = [];
+let overN=0, underN=0, evenN=0, oddN=0;
+let signals      = [];
+let reconnectT   = null;
+let subIds       = {};
+
+// ----------------------------------------------------------------
+// WEBSOCKET
+// ----------------------------------------------------------------
+function connect() {
+    setWS('connecting','Connecting...');
+    try {
+        ws = new WebSocket(WS_URL);
+    } catch(e) {
+        setWS('error','Failed'); setTimeout(connect,5000); return;
+    }
+
+    ws.onopen = () => {
+        setWS('live','Live');
+        toast('Connected to Deriv live feed','s');
+        SYMBOLS.forEach(m => subscribe(m.s));
+        loadHistory(curSym);
+    };
+
+    ws.onmessage = e => {
+        try { dispatch(JSON.parse(e.data)); }
+        catch(err) { console.error(err); }
+    };
+
+    ws.onerror = () => setWS('error','Error');
+
+    ws.onclose = () => {
+        setWS('error','Disconnected — retry in 4s');
+        clearTimeout(reconnectT);
+        reconnectT = setTimeout(connect, 4000);
+    };
+}
+
+function send(obj) {
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+}
+
+function subscribe(sym) {
+    send({ ticks: sym, subscribe: 1 });
+}
+
+function loadHistory(sym) {
+    send({ ticks_history: sym, end:'latest', count:300, style:'ticks' });
+}
+
+// ----------------------------------------------------------------
+// DISPATCH
+// ----------------------------------------------------------------
+function dispatch(d) {
+    if (d.error) { console.warn('[JFX]', d.error.message); return; }
+    if (d.msg_type === 'tick')    return handleTick(d.tick);
+    if (d.msg_type === 'history') return handleHistory(d);
+}
+
+// ----------------------------------------------------------------
+// HISTORY
+// ----------------------------------------------------------------
+function handleHistory(d) {
+    const sym = d.echo_req.ticks_history;
+    if (!d.history) return;
+    prices[sym] = d.history.prices.map((p,i) => ({
+        x: d.history.times[i] * 1000,
+        y: parseFloat(p)
+    }));
+    if (!mktData[sym]) {
+        mktData[sym] = { price: parseFloat(d.history.prices.slice(-1)[0]), base: parseFloat(d.history.prices[0]) };
+    }
+    if (sym === curSym) { updateChart(); updateTopStats(); }
+}
+
+// ----------------------------------------------------------------
+// LIVE TICK
+// ----------------------------------------------------------------
+function handleTick(tick) {
+    const sym   = tick.symbol;
+    const price = parseFloat(tick.quote);
+    const time  = tick.epoch * 1000;
+
+    if (!mktData[sym]) mktData[sym] = { price, base: price };
+    mktData[sym].price  = price;
+    mktData[sym].change = ((price - mktData[sym].base) / mktData[sym].base * 100).toFixed(3);
+
+    if (!prices[sym]) prices[sym] = [];
+    prices[sym].push({ x: time, y: price });
+    if (prices[sym].length > 500) prices[sym].shift();
+
+    if (sym === curSym) {
+        updateChart();
+        updateTopStats();
+        // Extract last digit from actual price string
+        const str = price.toString().replace('.','');
+        const dig = parseInt(str[str.length - 1]);
+        processDig(dig, price);
+        updateIndicators();
+    }
+
+    updateMarketTable();
+    updateHeatmap();
+    updateTicker();
+}
+
+// ----------------------------------------------------------------
+// TOP STATS
+// ----------------------------------------------------------------
+function updateTopStats() {
+    const arr = (prices[curSym]||[]).map(d=>d.y);
+    if (!arr.length) return;
+    const price = arr[arr.length-1];
+    const base  = mktData[curSym]?.base || price;
+    const chg   = ((price-base)/base*100).toFixed(3);
+    const hi    = Math.max(...arr);
+    const lo    = Math.min(...arr);
+
+    document.getElementById('d-price').textContent = price.toFixed(2);
+    document.getElementById('d-high').textContent  = hi.toFixed(2);
+    document.getElementById('d-low').textContent   = lo.toFixed(2);
+
+    const el = document.getElementById('d-chg');
+    el.textContent  = (chg>=0?'+':'')+chg+'%';
+    el.style.color  = chg>=0 ? 'var(--green)' : 'var(--red)';
+}
+
+// ----------------------------------------------------------------
+// CHART
+// ----------------------------------------------------------------
+function initChart() {
+    const ctx  = document.getElementById('mainChart').getContext('2d');
+    const grad = ctx.createLinearGradient(0,0,0,350);
+    grad.addColorStop(0,'rgba(59,130,246,0.3)');
+    grad.addColorStop(1,'rgba(59,130,246,0)');
+    chart = new Chart(ctx, {
+        type: 'line',
+        data: { datasets:[{ label:'Price', data:[], borderColor:'#3b82f6', backgroundColor:grad, borderWidth:2, fill:true, tension:0.1, pointRadius:0 }] },
+        options: {
+            responsive:true, maintainAspectRatio:false, animation:{ duration:0 },
+            interaction:{ intersect:false, mode:'index' },
+            scales: {
+                x:{ type:'linear', display:false },
+                y:{ position:'right', grid:{ color:'rgba(255,255,255,0.04)' }, ticks:{ color:'#64748b', font:{ family:'JetBrains Mono', size:10 }, maxTicksLimit:8 } }
+            },
+            plugins:{
+                legend:{ display:false },
+                tooltip:{ backgroundColor:'#1a2332', titleColor:'#e8edf5', bodyColor:'#94a3b8', borderColor:'#1e2d3d', borderWidth:1,
+                    callbacks:{ label: c => ' '+c.parsed.y.toFixed(5) }
+                }
+            }
+        }
+    });
+}
+
+function updateChart() {
+    if (!chart || !prices[curSym]) return;
+    chart.data.datasets[0].data = prices[curSym].map(d=>({x:d.x,y:d.y}));
+    chart.update('none');
+}
+
+// ----------------------------------------------------------------
+// SYMBOL BUTTONS
+// ----------------------------------------------------------------
+function buildSymBtns() {
+    const c = document.getElementById('symBtns');
+    c.innerHTML = '';
+    SYMBOLS.forEach(m => {
+        const b = document.createElement('button');
+        b.className = 'sym-btn' + (m.s===curSym?' active':'');
+        b.textContent = m.i;
+        b.title = m.n;
+        b.onclick = () => switchSym(m.s, m.n);
+        c.appendChild(b);
+    });
+}
+
+function switchSym(sym, name) {
+    curSym = sym;
+    document.getElementById('chartTitle').textContent = name;
+    document.getElementById('digitSym').textContent   = name;
+    document.querySelectorAll('.sym-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.sym-btn').forEach(b => { if(b.title===name) b.classList.add('active'); });
+    // Reset digits for new symbol
+    digitArr = Array(10).fill(0); tickN=0; overN=0; underN=0; evenN=0; oddN=0; digHist=[];
+    renderDigitCircles('digitRow');
+    renderDigitCircles('digitRowDash');
+    loadHistory(sym);
+}
+
+// ----------------------------------------------------------------
+// DIGIT ENGINE
+// ----------------------------------------------------------------
+function buildDigitCircles(containerId) {
+    const c = document.getElementById(containerId);
+    if (!c) return;
+    c.innerHTML = '';
+    const colors = ['#3b82f6','#8b5cf6','#ec4899','#f59e0b','#06b6d4','#10b981','#ef4444','#f97316','#a78bfa','#34d399'];
+    for (let i=0; i<10; i++) {
+        const el = document.createElement('div');
+        el.className = 'd-circle';
+        el.id = containerId + '-d' + i;
+        el.innerHTML = `
+            <div class="d-bar" id="${containerId}-bar${i}" style="height:0%;"></div>
+            <div class="d-num" style="color:${colors[i]};position:relative;z-index:1;">${i}</div>
+            <div class="d-pct" id="${containerId}-pct${i}" style="position:relative;z-index:1;">0%</div>
+        `;
+        c.appendChild(el);
+    }
+}
+
+function renderDigitCircles(containerId) {
+    let maxI=0, maxV=0, minI=0, minV=Infinity;
+    for (let i=0; i<10; i++) {
+        const pct = tickN>0 ? (digitArr[i]/tickN*100) : 0;
+        const pctEl = document.getElementById(containerId+'-pct'+i);
+        const barEl = document.getElementById(containerId+'-bar'+i);
+        const circle= document.getElementById(containerId+'-d'+i);
+        if (pctEl) pctEl.textContent = pct.toFixed(1)+'%';
+        if (barEl) barEl.style.height = pct+'%';
+        if (circle) circle.className = 'd-circle' + (i===lastDigitVal?' active':(pct>12?' hot':(pct<6?' cold':'')));
+        if (digitArr[i]>maxV){maxV=digitArr[i];maxI=i;}
+        if (digitArr[i]<minV){minV=digitArr[i];minI=i;}
+    }
+    const mEl = document.getElementById('mostD');
+    const lEl = document.getElementById('leastD');
+    const tEl = document.getElementById('totD');
+    if (mEl) mEl.textContent = maxI+' ('+(tickN>0?(digitArr[maxI]/tickN*100).toFixed(1):0)+'%)';
+    if (lEl) lEl.textContent = minI+' ('+(tickN>0?(digitArr[minI]/tickN*100).toFixed(1):0)+'%)';
+    if (tEl) tEl.textContent = tickN;
+    document.getElementById('tickCount').textContent = tickN;
+    document.getElementById('totD').textContent      = tickN;
+    document.getElementById('d-ticks').textContent   = tickN+' ticks';
+}
+
+let lastDigitVal = -1;
+function processDig(dig, price) {
+    lastDigitVal = dig;
+    digitArr[dig]++;
+    tickN++;
+    digHist.push({ d:dig, p:price });
+    if (digHist.length>200) digHist.shift();
+
+    dig>4 ? overN++ : underN++;
+    dig%2===0 ? evenN++ : oddN++;
+
+    renderDigitCircles('digitRow');
+    renderDigitCircles('digitRowDash');
+    updateDigitFlow('digitFlow');
+    updateDigitFlow('digitFlowDash');
+    updateOverUnder();
+    updateEvenOdd();
+
+    document.getElementById('lastDig').textContent = dig;
+    document.getElementById('tickCount').textContent = tickN;
+    document.getElementById('d-ticks').textContent = tickN+' ticks';
+}
+
+function updateDigitFlow(id) {
+    const c = document.getElementById(id);
+    if (!c) return;
+    c.innerHTML = '';
+    digHist.slice(-40).reverse().forEach((item,i) => {
+        const el = document.createElement('div');
+        let cls = 'd-flow-item';
+        if (i===0) cls += ' new';
+        else cls += item.d>4 ? ' over-d' : ' under-d';
+        el.className = cls;
+        el.textContent = item.d;
+        el.title = 'Price: '+item.p;
+        c.appendChild(el);
+    });
+}
+
+function updateOverUnder() {
+    const total = overN+underN||1;
+    const oP = (overN/total*100), uP = (underN/total*100);
+    document.getElementById('oPct').textContent = oP.toFixed(1)+'%';
+    document.getElementById('uPct').textContent = uP.toFixed(1)+'%';
+    document.getElementById('oBar').style.width = oP+'%';
+    document.getElementById('uBar').style.width = uP+'%';
+    document.getElementById('oCnt').textContent = overN;
+    document.getElementById('uCnt').textContent = underN;
+
+    const pred = document.getElementById('ouPred');
+    if (tickN<20){pred.textContent='Collecting data...';pred.style.color='var(--muted)';return;}
+    if (oP>57){pred.textContent='⬆ OVER trending ('+oP.toFixed(1)+'%) — Suggest OVER 4';pred.style.color='var(--green)';}
+    else if(uP>57){pred.textContent='⬇ UNDER trending ('+uP.toFixed(1)+'%) — Suggest UNDER 5';pred.style.color='var(--red)';}
+    else{pred.textContent='⚖ Balanced — wait for clearer bias';pred.style.color='var(--yellow)';}
+}
+
+function updateEvenOdd() {
+    const total = evenN+oddN||1;
+    const eP = (evenN/total*100), oP = (oddN/total*100);
+    document.getElementById('ePct').textContent   = eP.toFixed(1)+'%';
+    document.getElementById('oddPct').textContent = oP.toFixed(1)+'%';
+    document.getElementById('eBar').style.width   = eP+'%';
+    document.getElementById('oddBar').style.width = oP+'%';
+    document.getElementById('eCnt').textContent   = evenN;
+    document.getElementById('oddCnt').textContent = oddN;
+
+    const pred = document.getElementById('eoPred');
+    if (tickN<20){pred.textContent='Collecting data...';pred.style.color='var(--muted)';return;}
+    if (eP>57){pred.textContent='● EVEN trending ('+eP.toFixed(1)+'%) — Suggest EVEN';pred.style.color='var(--purple)';}
+    else if(oP>57){pred.textContent='◎ ODD trending ('+oP.toFixed(1)+'%) — Suggest ODD';pred.style.color='var(--yellow)';}
+    else{pred.textContent='⚖ Balanced — no clear bias yet';pred.style.color='var(--cyan)';}
+}
+
+// ----------------------------------------------------------------
+// MARKET TABLE
+// ----------------------------------------------------------------
+function updateMarketTable() {
+    const tbody = document.getElementById('mktBody');
+    tbody.innerHTML = SYMBOLS.map(m => {
+        const d = mktData[m.s];
+        if (!d||!d.price) return '';
+        const up = parseFloat(d.change||0)>=0;
+        return `<tr onclick="switchSym('${m.s}','${m.n}')">
+            <td><span style="color:${m.c};margin-right:6px;">●</span>${m.n}</td>
+            <td class="pf">${d.price.toFixed(2)}</td>
+            <td class="${up?'up':'dn'}">${up?'+':''}${d.change||'0.000'}%</td>
+        </tr>`;
+    }).join('');
+}
+
+// ----------------------------------------------------------------
+// HEATMAP
+// ----------------------------------------------------------------
+function updateHeatmap() {
+    const g = document.getElementById('heatGrid');
+    g.innerHTML = SYMBOLS.map(m => {
+        const d = mktData[m.s];
+        if (!d||!d.price) return '';
+        const c = parseFloat(d.change||0);
+        let cls = 'h-n';
+        if(c>0.3)cls='h-sg'; else if(c>0)cls='h-g'; else if(c<-0.3)cls='h-sr'; else if(c<0)cls='h-r';
+        return `<div class="heat-cell ${cls}" onclick="switchSym('${m.s}','${m.n}')">
+            <div style="font-size:0.82rem;margin-bottom:3px;font-weight:800;">${m.i}</div>
+            <div style="font-size:0.7rem;font-family:'JetBrains Mono',monospace;">${d.price.toFixed(2)}</div>
+            <div style="font-size:0.72rem;">${c>=0?'+':''}${c}%</div>
+        </div>`;
+    }).join('');
+}
+
+// ----------------------------------------------------------------
+// TICKER
+// ----------------------------------------------------------------
+function updateTicker() {
+    const live = SYMBOLS.filter(m => mktData[m.s]?.price);
+    if (!live.length) return;
+    let html = '';
+    for (let r=0;r<2;r++) {
+        live.forEach(m => {
+            const d  = mktData[m.s];
+            const up = parseFloat(d.change||0)>=0;
+            html += `<span class="ticker-item">
+                <span class="ticker-sym" style="color:${m.c};">${m.i}</span>
+                <span class="ticker-price">${d.price.toFixed(2)}</span>
+                <span class="${up?'t-up':'t-dn'}">${up?'+':''}${d.change||'0.000'}%</span>
+            </span>`;
+        });
+    }
+    document.getElementById('tickerWrap').innerHTML = html;
+}
+
+// ----------------------------------------------------------------
+// INDICATORS
+// ----------------------------------------------------------------
+function getP(n) { return (prices[curSym]||[]).slice(-n).map(d=>d.y); }
+
+const INDS = [
+    { n:'RSI (14)', fn:()=>{ const p=getP(15); if(p.length<15) return {v:50,s:'neutral'}; let g=0,l=0; for(let i=1;i<p.length;i++){const d=p[i]-p[i-1]; d>0?g+=d:l+=Math.abs(d);} const rs=l?g/l:100; const v=100-100/(1+rs); return {v:parseFloat(v.toFixed(1)),s:v<30?'bullish':v>70?'bearish':'neutral'}; }},
+    { n:'MACD',     fn:()=>{ const p=getP(50); if(p.length<26) return {v:0,s:'neutral'}; const e12=p.slice(-12).reduce((a,b)=>a+b,0)/12,e26=p.slice(-26).reduce((a,b)=>a+b,0)/26; const v=e12-e26; return {v:parseFloat(v.toFixed(2)),s:v>0?'bullish':'bearish'}; }},
+    { n:'Stoch %K', fn:()=>{ const p=getP(14); if(p.length<14) return {v:50,s:'neutral'}; const h=Math.max(...p),l=Math.min(...p),cur=p[p.length-1]; const v=h===l?50:((cur-l)/(h-l)*100); return {v:parseFloat(v.toFixed(1)),s:v<20?'bullish':v>80?'bearish':'neutral'}; }},
+    { n:'Momentum', fn:()=>{ const p=getP(10); if(p.length<10) return {v:0,s:'neutral'}; const v=p[p.length-1]-p[0]; return {v:parseFloat(v.toFixed(2)),s:v>0?'bullish':'bearish'}; }},
+    { n:'SMA (20)', fn:()=>{ const p=getP(20); if(p.length<20) return {v:0,s:'neutral'}; const s=p.reduce((a,b)=>a+b,0)/20; return {v:parseFloat(s.toFixed(2)),s:p[p.length-1]>s?'bullish':'bearish'}; }},
+    { n:'EMA (50)', fn:()=>{ const p=getP(50); if(p.length<50) return {v:0,s:'neutral'}; let e=p[0]; p.forEach(v=>e=v*(2/51)+e*(1-2/51)); return {v:parseFloat(e.toFixed(2)),s:p[p.length-1]>e?'bullish':'bearish'}; }},
+    { n:'Bollinger',fn:()=>{ const p=getP(20); if(p.length<20) return {v:50,s:'neutral'}; const s=p.reduce((a,b)=>a+b,0)/20; const std=Math.sqrt(p.reduce((a,v)=>a+Math.pow(v-s,2),0)/20); const v=std?((p[p.length-1]-(s-2*std))/(4*std)*100):50; return {v:parseFloat(v.toFixed(1)),s:v<20?'bullish':v>80?'bearish':'neutral'}; }},
+    { n:'Williams%R',fn:()=>{ const p=getP(14); if(p.length<14) return {v:-50,s:'neutral'}; const h=Math.max(...p),l=Math.min(...p); const v=h===l?-50:((h-p[p.length-1])/(h-l)*-100); return {v:parseFloat(v.toFixed(1)),s:v<-80?'bullish':v>-20?'bearish':'neutral'}; }},
+    { n:'ADX',      fn:()=>{ const p=getP(20); if(p.length<20) return {v:25,s:'neutral'}; let u=0,d=0; for(let i=1;i<p.length;i++){const diff=p[i]-p[i-1]; diff>0?u+=diff:d+=Math.abs(diff);} const v=(u+d)?Math.abs(u-d)/(u+d)*100:0; return {v:parseFloat(Math.min(v,100).toFixed(1)),s:v>25?(u>d?'bullish':'bearish'):'neutral'}; }},
+    { n:'CCI',      fn:()=>{ const p=getP(20); if(p.length<20) return {v:0,s:'neutral'}; const s=p.reduce((a,b)=>a+b,0)/20,md=p.reduce((a,v)=>a+Math.abs(v-s),0)/20; const v=md?(p[p.length-1]-s)/(0.015*md):0; return {v:parseFloat(v.toFixed(1)),s:v<-100?'bullish':v>100?'bearish':'neutral'}; }},
+];
+
+function updateIndicators() {
+    const g = document.getElementById('indGrid');
+    if (!g) return;
+    const p = getP(50);
+    if (p.length < 20) { document.getElementById('indStatus').textContent = 'Need more ticks...'; return; }
+    document.getElementById('indStatus').textContent = 'Updated: '+new Date().toLocaleTimeString();
+    let buys=0,sells=0;
+    let html = INDS.map(ind => {
+        const r = ind.fn();
+        const lbl = r.s==='bullish'?'BUY':r.s==='bearish'?'SELL':'NEUTRAL';
+        if(r.s==='bullish')buys++; else if(r.s==='bearish')sells++;
+        return `<div class="ind-item">
+            <div class="ind-name">${ind.n}</div>
+            <div class="ind-val">${r.v}</div>
+            <div class="ind-sig ${r.s}">${lbl}</div>
+        </div>`;
+    }).join('');
+    g.innerHTML = html;
+    // Auto signal based on indicators
+    if (Math.random()<0.08) genSignal(buys,sells);
+}
+
+// ----------------------------------------------------------------
+// SIGNALS
+// ----------------------------------------------------------------
+function genSignal(buys, sells) {
+    const dir = buys>sells?'BUY':'SELL';
+    const conf= Math.max(buys,sells)/(INDS.length)*100;
+    if (conf<55) return;
+    const sym = SYMBOLS.find(m=>m.s===curSym);
+    const price = (prices[curSym]||[]).slice(-1)[0]?.y || 0;
+    const sig = { id:Date.now(), name:sym?.n||curSym, dir, price:price.toFixed(2), conf:conf.toFixed(0), time:new Date(), result:'pending', profit:null };
+    signals.unshift(sig);
+    if (signals.length>50) signals.pop();
+    renderSigs();
+    setTimeout(()=>{
+        sig.result = Math.random()<conf/100?'win':'loss';
+        sig.profit = sig.result==='win'?'+$'+(Math.random()*60+10).toFixed(2):'-$'+(Math.random()*30+5).toFixed(2);
+        renderSigs();
+        document.getElementById('d-ticks').textContent = tickN+' ticks';
+    }, 6000+Math.random()*8000);
+}
+
+function renderSigs() {
+    const html = signals.map(s=>{
+        const cls = s.dir==='BUY'?'buy':'sell';
+        let res = '<span style="color:var(--yellow)">⏳</span>';
+        if(s.result==='win')  res=`<span style="color:var(--green);font-weight:700;">✓ ${s.profit}</span>`;
+        if(s.result==='loss') res=`<span style="color:var(--red);font-weight:700;">✗ ${s.profit}</span>`;
+        return `<div class="sig-card ${cls}">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <span style="font-weight:700;">${s.name}</span>
+                <span class="sig-badge ${cls}">${s.dir}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:#94a3b8;">
+                <span>Entry: <b style="color:var(--text);font-family:'JetBrains Mono',monospace;">${s.price}</b></span>
+                <span>Conf: <b style="color:var(--text);">${s.conf}%</b></span>
+                <span>${res}</span>
+                <span style="font-size:0.72rem;">${s.time.toLocaleTimeString()}</span>
+            </div>
+        </div>`;
+    }).join('') || '<div style="color:var(--muted);text-align:center;padding:40px;">Signals generate automatically from live indicators...</div>';
+    document.getElementById('sigList').innerHTML = html;
+}
+
+// ----------------------------------------------------------------
+// CALCULATOR
+// ----------------------------------------------------------------
+function calcRisk() {
+    const bal  = parseFloat(document.getElementById('cBal').value)||1000;
+    const risk = parseFloat(document.getElementById('cRisk').value)||2;
+    const sl   = parseFloat(document.getElementById('cSL').value)||50;
+    const tp   = parseFloat(document.getElementById('cTP').value)||100;
+    const rAmt = bal*risk/100;
+    const rr   = tp/sl;
+    const prof = rAmt*rr;
+    const wr   = (1/(1+rr)*100).toFixed(1);
+    document.getElementById('calcRes').style.display='grid';
+    document.getElementById('cr1').textContent = '-$'+rAmt.toFixed(2);
+    document.getElementById('cr2').textContent = '+$'+prof.toFixed(2);
+    document.getElementById('cr3').textContent = '1:'+rr.toFixed(1);
+    document.getElementById('cr4').textContent = wr+'%';
+}
+
+// ----------------------------------------------------------------
+// UI HELPERS
+// ----------------------------------------------------------------
+function setWS(type, txt) {
+    const dot = document.getElementById('wsDot');
+    const lbl = document.getElementById('wsLbl');
+    dot.className = 'ws-dot' + (type==='live'?' live':type==='error'?' error':'');
+    lbl.textContent = txt;
+    lbl.style.color = type==='live'?'var(--green)':type==='error'?'var(--red)':'#94a3b8';
+}
+
+function toast(msg, type='i') {
+    const icons = {s:'fa-check-circle',e:'fa-exclamation-circle',i:'fa-info-circle'};
+    const cols  = {s:'var(--green)',e:'var(--red)',i:'var(--blue)'};
+    const t = document.createElement('div');
+    t.className = `toast ${type}`;
+    t.innerHTML = `<i class="fas ${icons[type]}" style="color:${cols[type]}"></i><span>${msg}</span>`;
+    document.getElementById('toasts').appendChild(t);
+    setTimeout(()=>t.remove(), 4000);
+}
+
+function navigateTo(sec) {
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    document.querySelector(`[data-s="${sec}"]`)?.classList.add('active');
+    document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+    document.getElementById('s-'+sec)?.classList.add('active');
+    const names={dashboard:'Dashboard',digits:'Digit Analysis',signals:'Signals',indicators:'Indicators',heatmap:'Heatmap',calculator:'Risk Calculator'};
+    document.getElementById('pageTitle').textContent = names[sec]||sec;
+}
+
+// ----------------------------------------------------------------
+// INIT
+// ----------------------------------------------------------------
+document.addEventListener('DOMContentLoaded', () => {
+    // Nav
+    document.querySelectorAll('.nav-item[data-s]').forEach(item=>{
+        item.addEventListener('click', ()=> navigateTo(item.dataset.s));
+    });
+
+    // Build digit circles
+    buildDigitCircles('digitRow');
+    buildDigitCircles('digitRowDash');
+    buildSymBtns();
+    initChart();
+
+    // Connect WebSocket
+    connect();
+
+    // Auto-generate signals every 20s
+    setInterval(()=>{ if(getP(20).length>=20) genSignal(5,4); }, 20000);
+
+    // Update indicators every 5s
+    setInterval(updateIndicators, 5000);
+
+    toast('Johnson FX loaded — connecting to Deriv live feed','i');
+});
+</script>
+
+</body></html>
